@@ -244,16 +244,23 @@ def test_language_forms_survive_the_split(font_path, chunk_of):
     assert names(zh_latin, "Latn", "zh-Hans") != names(zh_latin, "Latn", "en")
 
 
-def test_committed_dist_matches_a_fresh_build(font_path, web_dir, family):
-    """The committed web files (dist/web, dist/rounded) are the web build of the committed font, byte for byte."""
+def test_committed_dist_matches_a_fresh_build(kind, font_path, web_dir, family):
+    """The published web files are the web build of the font, byte for byte: dist/web here, and Roof
+    Rounded's dist/web in live-anywhere/roof-rounded when ``$ROOF_ROUNDED_DIST`` names a checkout's copy."""
+    published = family.out
+    if kind == "rounded":
+        if not os.environ.get("ROOF_ROUNDED_DIST"):
+            pytest.skip("Roof Rounded's web files ship from live-anywhere/roof-rounded; set ROOF_ROUNDED_DIST to its dist/web")
+        published = Path(os.environ["ROOF_ROUNDED_DIST"])
     if font_path.resolve() != family.source.resolve() and (
-        hashlib.sha256(font_path.read_bytes()).digest() != hashlib.sha256(family.source.read_bytes()).digest()
+        not family.source.is_file()
+        or hashlib.sha256(font_path.read_bytes()).digest() != hashlib.sha256(family.source.read_bytes()).digest()
     ):
         pytest.skip("the font under test is not the committed font")
-    if web_dir.resolve() == family.out.resolve():
-        pytest.skip("the web build under test is the committed one")
+    if web_dir.resolve() == published.resolve():
+        pytest.skip("the web build under test is the published one")
     fresh = sorted(p.relative_to(web_dir) for p in web_dir.rglob("*") if p.is_file())
-    committed = sorted(p.relative_to(family.out) for p in family.out.rglob("*") if p.is_file())
+    committed = sorted(p.relative_to(published) for p in published.rglob("*") if p.is_file())
     assert fresh == committed
     for rel in fresh:
-        assert (web_dir / rel).read_bytes() == (family.out / rel).read_bytes(), rel
+        assert (web_dir / rel).read_bytes() == (published / rel).read_bytes(), rel

@@ -38,8 +38,8 @@ class Family:
     """The web files of one family, picked by the font's name ID 1."""
 
     name: str
-    source: Path  # the committed font, named in the CSS header
-    out: Path  # the default output directory
+    source: Path  # the font roofsans-build or roofsans-rounded writes, named in the CSS header
+    out: Path  # the default output directory (dist/rounded/ is not committed: it ships from live-anywhere/roof-rounded)
     css: str  # prefix of the CSS file names
 
     full_css = property(lambda self: f"{self.css}.css")
