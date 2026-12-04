@@ -87,41 +87,27 @@ body { font-family: 'Roof Sans', sans-serif; }
 ```
 
 - Use `roofsans.css` instead for the single 5.74 MB file.
-- jsDelivr serves a minified copy of any `.css` file when `.min` is added before the extension (`roofsans-dynamic-subset.min.css`). Its limits are 20 MB per file and, for a GitHub repository, 50 MB for the whole tree at the tag. This repository's tree is about 31 MB. At `rounded-v1.0.0`, with Roof Rounded's TTF and web files committed, it was 113.5 MB, and jsDelivr answered "Package size exceeded the configured limit of 50 MB" (30 of the 249 web files returned 403), so Roof Rounded's files moved out ("Roof Rounded" below).
+- jsDelivr serves a minified copy of any `.css` file when `.min` is added before the extension (`roofsans-dynamic-subset.min.css`). Its limits are 20 MB per file and, for a GitHub repository, 50 MB for the whole tree at the tag. This repository's tree is about 31 MB. At `rounded-v1.0.0`, with Roof Rounded's TTF and web files committed, it was 113.5 MB, and jsDelivr answered "Package size exceeded the configured limit of 50 MB" (30 of the 249 web files returned 403), so Roof Rounded moved to live-anywhere/roof-rounded.
 - Language forms follow the HTML `lang` attribute, as Flutter's `TextStyle(locale:)` does: `lang="ja"` for Japanese punctuation, `lang="zh-CN"` (or `zh-Hans`) for Simplified Chinese forms, `lang="ko"` for Korean hanja forms.
 
 ## Verification
 
 - `tests/unit/test_web.py`: parsing the slicing files, range formatting, the split order, remnant merging, and the CSS text.
-- `tests/acceptance/test_web_dist.py`, every test once for Roof Sans and once for Roof Rounded:
+- `tests/acceptance/test_web_dist.py`:
   - the files partition the font's code points;
   - each file maps exactly its range (plus bidi mirrors) and keeps the axis;
   - every variation sequence is in the file that holds its base, and sequences for all nine selectors shape like the whole font;
   - the CSS states the weight range;
   - the full WOFF2 matches the TTF;
   - shaping samples in Latin, Vietnamese, Simplified Chinese, Japanese, Korean hanja, Hangul, Greek, and Cyrillic give the same glyphs and positions at `wght` 400, 700, and 1000 when shaped per file as a browser does (with uharfbuzz) and when shaped with the whole font;
-  - the committed `dist/web/` equals a fresh build byte for byte, and so does Roof Rounded's published `dist/web/` when `ROOF_ROUNDED_DIST` names a checkout of live-anywhere/roof-rounded.
+  - the committed `dist/web/` equals a fresh build byte for byte.
 - In Chrome, the check page (`build/web-check/index.html`, not committed) set each sample in the dynamic-subset family and in the single-file family. The widths matched for every sample except the ones that contain the limits above (Vietnamese `Tiếng Việt`, and `시간: 오후 한글… 가-나 Tý Łódź`, where the `Łó` pair differs). The screenshots showed the colon and ellipsis difference after Hangul. Variation sequences drawn on a canvas matched the single file pixel for pixel.
 
 ## Updating
 
-- After a font change: run `uv run roofsans-build`, then `uv run roofsans-web`, and commit `fonts/` and `dist/web/` together. The tests fail while `dist/web/` is stale. Roof Rounded's files are released as described below.
+- After a font change: run `uv run roofsans-build`, then `uv run roofsans-web`, and commit `fonts/` and `dist/web/` together. The tests fail while `dist/web/` is stale.
 - To move to newer slicing data: change the `slices_*` entries in `inputs.lock.json` on purpose and re-measure the numbers in this document.
 
 ## Roof Rounded
 
-`roofsans-web --font fonts/rounded/RoofRoundedVariable.ttf` builds Roof Rounded's web files into `dist/rounded/` (git-ignored) with the same code. They are published as `dist/web/` in [live-anywhere/roof-rounded](https://github.com/live-anywhere/roof-rounded), a repository that holds only those files, `OFL.txt` and a README, so its tree (about 32 MB) stays under jsDelivr's 50 MB limit. The font's name ID 1 picks the names (`web.FAMILIES`): the family `Roof Rounded`, `roofrounded.css`, `roofrounded-dynamic-subset.css`, `woff2/RoofRoundedVariable.woff2`, and `woff2-dynamic-subset/RoofRoundedVariable.subset.N.woff2`. Roof Rounded has Roof Sans's code points, so the split, the CSS ranges, and the known limits are the same; each file keeps both axes, `wght` and `ROND`.
-
-| Path | Size |
-| --- | --- |
-| `roofrounded-dynamic-subset.css` | 161,235 bytes |
-| `woff2-dynamic-subset/` | 245 files, 18,148,656 bytes in total, median 60,848 bytes, largest 284,516 bytes (Roof Sans: 7,858,660, 26,328, 114,528) |
-| `woff2/RoofRoundedVariable.woff2` | 13,853,652 bytes |
-
-The subset files total 2.3 times Roof Sans's: the rounded corners add points, and the `ROND` axis stores them at every weight (build notes section 16). File by file the ratio runs from 1.04 to 2.68, so what a page downloads depends on which files its text needs; an English sentence needs only file 0, 113,560 bytes against Roof Sans's 67,920. Set the roundness with `font-variation-settings: "ROND" <0-100>`; the default is 50.
-
-```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/live-anywhere/roof-rounded@v1.0.0/dist/web/roofrounded-dynamic-subset.css">
-```
-
-To release: build the font and the web files, copy `dist/rounded/` over `dist/web/` in a checkout of live-anywhere/roof-rounded, commit, tag `vX.Y.Z` there and push, then request every file through jsDelivr; attach the TTF, the WOFF2, a zip of `dist/rounded/` and `OFL.txt` to the `rounded-vX.Y.Z` release here. `ROOF_ROUNDED_DIST=<checkout>/dist/web` makes `test_committed_dist_matches_a_fresh_build` compare the published copy.
+Roof Rounded's web files are built with this code (`web.build_web` with its own `web.Family`) in [live-anywhere/roof-rounded](https://github.com/live-anywhere/roof-rounded) and served from there; see its README.

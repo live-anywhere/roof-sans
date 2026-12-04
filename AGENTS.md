@@ -1,13 +1,12 @@
 # Agent notes for Roof Sans
 
-This repository builds `fonts/RoofSansVariable.ttf`, a `wght` 400–1000 variable font made of Wanted Sans plus harmonized Pretendard JP glyphs, with Simplified Chinese hanzi and forms from Source Han Sans CN, and its web fonts in `dist/web/`. It also builds `fonts/rounded/RoofRoundedVariable.ttf`, Roof Sans with rounded corners and a second axis `ROND` 0–100 for the roundness, which is not committed (see Rules). Read these before changing anything:
+This repository builds `fonts/RoofSansVariable.ttf`, a `wght` 400–1000 variable font made of Wanted Sans plus harmonized Pretendard JP glyphs, with Simplified Chinese hanzi and forms from Source Han Sans CN, and its web fonts in `dist/web/`. Roof Rounded, built from this font, lives in live-anywhere/roof-rounded, which uses this repository as a submodule (see Rules). Read these before changing anything:
 
 - `docs/ROOF_SANS_DESIGN.md`: what the font must be. It is the binding authority, including its Acceptance list and Anti-goals.
 - `docs/ROOF_SANS_SIMPLIFIED_CHINESE_DESIGN.md`: the Simplified Chinese extension (rules C1–C3), its measurements, and Acceptance 11–20.
 - `docs/ROOF_SANS_BUILD_NOTES.md`: the decisions made while building it, the tolerances the tests use, and the measured values.
 - `docs/ROOF_SANS_WEB_DISTRIBUTION.md`: the web build (one WOFF2 and the dynamic subset), how the split is made, and its known limits.
 - `docs/ROOF_SANS_IMPLEMENTATION_PLAN.md`: the original task plan. Where it disagrees with the build notes, the build notes are current.
-- `docs/ROOF_ROUNDED_DESIGN.md`: Roof Rounded (Roof Sans with rounded corners), its decisions, method, and acceptance. Build notes section 16 has its measured values.
 
 ## Commands
 
@@ -19,8 +18,6 @@ uv run roofsans-fetch                      # download and verify the inputs into
 uv run roofsans-fetch --from-refs refs     # or copy them from local upstream checkouts in refs/
 uv run roofsans-build                      # write fonts/RoofSansVariable.ttf, fonts/OFL.txt, OFL.txt
 uv run roofsans-web                        # write dist/web/ from fonts/RoofSansVariable.ttf (about 40 s)
-uv run roofsans-rounded                    # write fonts/rounded/ from fonts/RoofSansVariable.ttf (about 20 min)
-uv run roofsans-web --font fonts/rounded/RoofRoundedVariable.ttf   # write dist/rounded/ (about 80 s)
 uv run pytest                              # unit and acceptance tests (builds into build/test/)
 ```
 
@@ -31,7 +28,6 @@ uv run pytest -m "not acceptance"                        # unit tests only; neve
 uv run roofsans-build --out build/<name>/RoofSansVariable.ttf
 ROOF_FONT=build/<name>/RoofSansVariable.ttf uv run pytest -m acceptance
 ROOF_FONT=fonts/RoofSansVariable.ttf ROOF_WEB=build/<name>-web uv run pytest tests/acceptance/test_web_dist.py   # reuse a web build
-ROOF_FONT=fonts/RoofSansVariable.ttf ROOF_ROUNDED=fonts/rounded/RoofRoundedVariable.ttf uv run pytest tests/acceptance/test_rounded.py
 ```
 
 The Flutter rendering check (design Acceptance 10) lives in `verify/flutter_specimen/`. Its own `README.md` lists its commands.
@@ -49,8 +45,8 @@ The specimen web page is built with `uv run python site/build_site.py --out buil
 - **Overlap flags stay as the sources set them.** Do not clear `OVERLAP_SIMPLE` or `OVERLAP_COMPOUND` (see the design's "Flutter rendering" section).
 - **No weights below 400.** Roof Sans 1.1.0 added 100–399 and 1.2.0 removed them: only 400 and above is used, and they made every file about a third larger. Do not bring them back without the owner's decision; the code is at tag `v1.1.0` (build notes section 14).
 - **The axis maximum stays ≤ 1000 and the range ≤ 1000.** Skia reads a variable font's `wght` value as the typeface weight only within those limits.
-- **Roof Rounded's build outputs are not committed, and the tree stays under 50 MB.** jsDelivr refuses a GitHub repository whose tree at the tag is over 50 MB, which would break Roof Sans's web links too; the tree is about 31 MB, and Roof Rounded's TTF alone is 50.4 MB. `fonts/rounded/` and `dist/rounded/` are git-ignored. A Roof Rounded release rebuilds both from the committed Roof Sans (`uv run roofsans-rounded`, then `uv run roofsans-web --font fonts/rounded/RoofRoundedVariable.ttf`), attaches the files to a `rounded-vX.Y.Z` release here, and commits `dist/rounded/` as `dist/web/` to live-anywhere/roof-rounded with the tag `vX.Y.Z` (README, "Roof Rounded"). Without `ROOF_ROUNDED`, the Roof Rounded tests build into `build/test-rounded/`. Roof Rounded must shape exactly like Roof Sans (`test_shapes_like_roof_sans`), and at `ROND` 0 every glyph must keep Roof Sans's outline (`test_rond_zero_is_roof_sans`).
-- **`dist/web/` is a build output of the committed font.** After any change to `fonts/RoofSansVariable.ttf`, run `uv run roofsans-web` and commit both. `test_committed_dist_matches_a_fresh_build` fails while `dist/web/` is stale. Without `ROOF_WEB`, the web tests build into `build/test-web/`. Every web test also runs for Roof Rounded: without `ROOF_ROUNDED_WEB` they build its web files into `build/test-rounded-web/`, and `ROOF_ROUNDED_DIST` names a checkout's `dist/web/` of live-anywhere/roof-rounded to compare with (skipped otherwise).
+- **live-anywhere/roof-rounded uses this repository as a library.** It pins this repository as a submodule, reads `fonts/RoofSansVariable.ttf` and `OFL.txt`, and imports `roofsans.outline`, `measure`, `sampling` (`WantedSampler.outline_at`), `variations` (`tuples_from_grid`), `sanity`, `axis`, `finalize`, `inputs` and `web` (`build_web(..., family=...)`). A change to these can change Roof Rounded when it moves its pin; say so in your report. Keep the tree under 50 MB: jsDelivr refuses a GitHub repository whose tree at the tag is larger, which broke `rounded-v1.0.0` (113.5 MB with Roof Rounded's files committed).
+- **`dist/web/` is a build output of the committed font.** After any change to `fonts/RoofSansVariable.ttf`, run `uv run roofsans-web` and commit both. `test_committed_dist_matches_a_fresh_build` fails while `dist/web/` is stale. Without `ROOF_WEB`, the web tests build into `build/test-web/`.
 - **The build is deterministic.** Two builds from the same inputs give the same SHA-256 (`test_build_determinism.py`). `fonts/RoofSansVariable.ttf` and `OFL.txt` are build outputs meant to be committed. The build also writes `fonts/OFL.txt`, a copy of `OFL.txt`; it is committed too, and `roofsans-web` copies it into `dist/web/`. If a change alters the font, rebuild the default path and say so in your report, with the new SHA-256.
 
 ## The advance-measurement trap
