@@ -1,4 +1,4 @@
-"""The web build: the dynamic subset must cover the font and shape like it.
+"""The web builds of Roof Sans and Roof Rounded: each dynamic subset must cover its font and shape like it.
 
 A browser shapes each run of characters with the subset file that holds them. The
 shaping tests split each sample the same way and compare the glyphs and positions
@@ -21,26 +21,53 @@ from fontTools.unicodedata import mirrored
 from roofsans import web
 from roofsans.inputs import ensure_files
 
-COMMITTED_FONT = Path("fonts/RoofSansVariable.ttf")
-COMMITTED_WEB = Path("dist/web")
+# The font fixtures read the built fonts only through getfixturevalue, which the marker hook cannot see.
+pytestmark = pytest.mark.acceptance
+# Font fixture -> its family, the variable naming a web build of it to reuse, and the folder a fresh one goes to.
+WEB_BUILDS = {
+    "roof": ("Roof Sans", "ROOF_WEB", Path("build/test-web")),
+    "rounded": ("Roof Rounded", "ROOF_ROUNDED_WEB", Path("build/test-rounded-web")),
+}
 FACE_RE = re.compile(r"src: url\('\./([^']+)'\) format\('woff2'\);\n  unicode-range: ([^;]+);")
 
 
+@pytest.fixture(scope="session", params=list(WEB_BUILDS))
+def kind(request):
+    return request.param
+
+
 @pytest.fixture(scope="session")
-def web_dir(roof_path):
-    """A web build of the font under test, or ``$ROOF_WEB`` when set."""
-    if os.environ.get("ROOF_WEB"):
-        return Path(os.environ["ROOF_WEB"])
+def font_path(request, kind):
+    return request.getfixturevalue(f"{kind}_path")
+
+
+@pytest.fixture(scope="session")
+def font(request, kind):
+    return request.getfixturevalue(kind)
+
+
+@pytest.fixture(scope="session")
+def family(kind, font):
+    name = WEB_BUILDS[kind][0]
+    assert font["name"].getDebugName(1) == name, f"the {kind} font under test is not {name}"
+    return web.FAMILIES[name]
+
+
+@pytest.fixture(scope="session")
+def web_dir(kind, font_path):
+    """A web build of the font under test, or the one its variable (``$ROOF_WEB``, ``$ROOF_ROUNDED_WEB``) names."""
+    _, variable, out = WEB_BUILDS[kind]
+    if os.environ.get(variable):
+        return Path(os.environ[variable])
     slicings = web.load_slicings(ensure_files(set(web.SLICING_ORDER)))
-    return web.build_web(roof_path, slicings, Path("build/test-web")).out_dir
+    return web.build_web(font_path, slicings, out).out_dir
 
 
 @pytest.fixture(scope="session")
-def faces(web_dir):
+def faces(web_dir, family):
     """(file, code points) for each @font-face of the dynamic subset CSS."""
-    css = (web_dir / web.SUBSET_CSS).read_text(encoding="utf-8")
+    css = (web_dir / family.subset_css).read_text(encoding="utf-8")
     return [(web_dir / url, web.parse_unicode_range(rng)) for url, rng in FACE_RE.findall(css)]
-
 
 @pytest.fixture(scope="session")
 def chunk_of(faces):
@@ -100,8 +127,8 @@ def uvs_entries(font: TTFont) -> list[tuple[int, int, str | None]]:
     )
 
 
-def test_subset_files_partition_the_font(roof, faces, web_dir):
-    cmap = roof.getBestCmap()
+def test_subset_files_partition_the_font(font, faces, web_dir):
+    cmap = font.getBestCmap()
     claimed = [cp for _, cps in faces for cp in cps]
     assert len(claimed) == len(set(claimed)), "a code point is in two @font-face rules"
     assert set(claimed) == set(cmap)
@@ -109,25 +136,22 @@ def test_subset_files_partition_the_font(roof, faces, web_dir):
     assert sorted(path for path, _ in faces) == files
 
 
-def test_each_subset_file_holds_exactly_its_range(roof, faces):
+def test_each_subset_file_holds_exactly_its_range(font, family, faces):
     """Each file maps its range, plus the bidi mirror of a bracket in it (fontTools' bidi closure)."""
-    axis = roof["fvar"].axes[0]
-    full = set(roof.getBestCmap())
+    axes = [(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in font["fvar"].axes]
+    full = set(font.getBestCmap())
     for path, cps in faces:
-        font = TTFont(path)
+        part = TTFont(path)
         mirrors = {m for cp in cps if (m := mirrored(cp)) is not None} & full
-        assert set(font.getBestCmap()) == cps | mirrors, path.name
-        assert {"fvar", "gvar", "STAT"} <= set(font.keys()), path.name
-        (a,) = font["fvar"].axes
-        assert (a.axisTag, a.minValue, a.defaultValue, a.maxValue) == (
-            axis.axisTag, axis.minValue, axis.defaultValue, axis.maxValue
-        )
-        assert font["name"].getDebugName(1) == "Roof Sans"
+        assert set(part.getBestCmap()) == cps | mirrors, path.name
+        assert {"fvar", "gvar", "STAT"} <= set(part.keys()), path.name
+        assert [(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in part["fvar"].axes] == axes
+        assert part["name"].getDebugName(1) == family.name
 
 
-def test_variation_sequences_stay_with_their_base(roof, faces, chunk_of):
+def test_variation_sequences_stay_with_their_base(font, faces, chunk_of):
     """Each variation sequence of the font is in the file that holds its base character."""
-    source = uvs_entries(roof)
+    source = uvs_entries(font)
     assert len(source) == 524
     found = {path: set(uvs_entries(TTFont(path))) for path, _ in faces}
     for entry in source:
@@ -136,37 +160,37 @@ def test_variation_sequences_stay_with_their_base(roof, faces, chunk_of):
 
 
 @pytest.mark.parametrize("wght", [400, 1000])
-def test_variation_sequences_shape_like_the_font(roof, roof_path, chunk_of, wght):
+def test_variation_sequences_shape_like_the_font(font, font_path, chunk_of, wght):
     by_selector: dict[int, list[int]] = {}
-    for selector, base, _ in uvs_entries(roof):
+    for selector, base, _ in uvs_entries(font):
         by_selector.setdefault(selector, []).append(base)
     text = "".join(chr(b) + chr(s) for s, bases in by_selector.items() for b in bases[:4])
     cps = [ord(c) for c in text]
-    whole = shape(roof_path.read_bytes(), cps, 0, len(cps), "Hani", "ja", wght)
+    whole = shape(font_path.read_bytes(), cps, 0, len(cps), "Hani", "ja", wght)
     assert any(".uv" in g[0] for g in whole)  # the sample selects variant glyphs
     assert shape_split(chunk_of, text, "Hani", "ja", wght) == whole
 
 
-def test_css_declares_the_weight_range(web_dir):
-    for name in (web.FULL_CSS, web.SUBSET_CSS):
+def test_css_declares_the_weight_range(web_dir, family):
+    for name in (family.full_css, family.subset_css):
         css = (web_dir / name).read_text(encoding="utf-8")
         assert css.count("font-weight: 400 1000;") == css.count("@font-face"), name
-        assert "font-family: 'Roof Sans';" in css
+        assert css.count(f"font-family: '{family.name}';") == css.count("@font-face"), name
 
 
-def test_license_ships_with_the_web_fonts(roof_path, web_dir):
+def test_license_ships_with_the_web_fonts(font_path, web_dir, family):
     """The web files carry the font's OFL.txt (copyright, trademark notices, license text)."""
-    assert (web_dir / web.LICENSE_NAME).read_bytes() == (roof_path.parent / web.LICENSE_NAME).read_bytes()
-    for name in (web.FULL_CSS, web.SUBSET_CSS):
+    assert (web_dir / web.LICENSE_NAME).read_bytes() == (font_path.parent / web.LICENSE_NAME).read_bytes()
+    for name in (family.full_css, family.subset_css):
         assert f"see {web.LICENSE_NAME}" in (web_dir / name).read_text(encoding="utf-8").split("\n", 2)[1]
 
 
-def test_full_woff2_is_the_font(roof, roof_path, web_dir):
-    woff2 = TTFont(web_dir / web.FULL_WOFF2)
+def test_full_woff2_is_the_font(font, web_dir, family):
+    woff2 = TTFont(web_dir / family.full_woff2)
     assert woff2.flavor == "woff2"
-    assert sorted(woff2.keys()) == sorted(roof.keys())
-    assert woff2.getGlyphOrder() == roof.getGlyphOrder()
-    assert woff2.getBestCmap() == roof.getBestCmap()
+    assert sorted(woff2.keys()) == sorted(font.keys())
+    assert woff2.getGlyphOrder() == font.getGlyphOrder()
+    assert woff2.getBestCmap() == font.getBestCmap()
 
 
 # (text, OpenType script, BCP 47 language). Each must shape the same split and whole.
@@ -186,31 +210,31 @@ SAMPLES = [
 
 @pytest.mark.parametrize("wght", [400, 700, 1000])
 @pytest.mark.parametrize("text,script,lang", SAMPLES, ids=[s[2] + "-" + s[1] for s in SAMPLES])
-def test_split_shaping_matches_the_font(roof_path, chunk_of, text, script, lang, wght):
+def test_split_shaping_matches_the_font(font_path, chunk_of, text, script, lang, wght):
     cps = [ord(c) for c in text]
-    whole = shape(roof_path.read_bytes(), cps, 0, len(cps), script, lang, wght)
+    whole = shape(font_path.read_bytes(), cps, 0, len(cps), script, lang, wght)
     assert shape_split(chunk_of, text, script, lang, wght) == whole
 
 
-def test_decomposed_letter_outside_latin_keeps_its_mark(roof_path, chunk_of):
+def test_decomposed_letter_outside_latin_keeps_its_mark(font_path, chunk_of):
     """Known limit: i + U+0323 composes to U+1ECB in the full font, which is in latin-ext.
 
     Split, the latin file has no U+1ECB, so the base and the mark stay separate and the
     mark attaches by GPOS instead.
     """
     text = "i\u0323"
-    whole = shape(roof_path.read_bytes(), [ord(c) for c in text], 0, len(text), "Latn", "vi", 400)
+    whole = shape(font_path.read_bytes(), [ord(c) for c in text], 0, len(text), "Latn", "vi", 400)
     split = shape_split(chunk_of, text, "Latn", "vi", 400)
     assert [g[0] for g in whole] == ["uni1ECB"]
     assert [g[0] for g in split] == ["i", "dotbelowcomb"]
     assert split[1][3] != 0 and split[1][2] == 0  # positioned on the base, zero advance
 
 
-def test_language_forms_survive_the_split(roof_path, chunk_of):
+def test_language_forms_survive_the_split(font_path, chunk_of):
     """The samples exercise locl: the ko, zh-Hans, and ja forms differ in the full font."""
     def names(text, script, lang):
         cps = [ord(c) for c in text]
-        return [g[0] for g in shape(roof_path.read_bytes(), cps, 0, len(cps), script, lang, 400)]
+        return [g[0] for g in shape(font_path.read_bytes(), cps, 0, len(cps), script, lang, 400)]
 
     ko_text, zh_text, ja_text = SAMPLES[5][0], SAMPLES[4][0], SAMPLES[3][0]
     assert names(ko_text, "Hani", "ko") != names(ko_text, "Hani", "ja")
@@ -220,16 +244,16 @@ def test_language_forms_survive_the_split(roof_path, chunk_of):
     assert names(zh_latin, "Latn", "zh-Hans") != names(zh_latin, "Latn", "en")
 
 
-def test_committed_dist_matches_a_fresh_build(roof_path, web_dir):
-    """dist/web is the web build of the committed font, byte for byte."""
-    if roof_path.resolve() != COMMITTED_FONT.resolve() and (
-        hashlib.sha256(roof_path.read_bytes()).digest() != hashlib.sha256(COMMITTED_FONT.read_bytes()).digest()
+def test_committed_dist_matches_a_fresh_build(font_path, web_dir, family):
+    """The committed web files (dist/web, dist/rounded) are the web build of the committed font, byte for byte."""
+    if font_path.resolve() != family.source.resolve() and (
+        hashlib.sha256(font_path.read_bytes()).digest() != hashlib.sha256(family.source.read_bytes()).digest()
     ):
         pytest.skip("the font under test is not the committed font")
-    if web_dir.resolve() == COMMITTED_WEB.resolve():
-        pytest.skip("ROOF_WEB points at dist/web itself")
+    if web_dir.resolve() == family.out.resolve():
+        pytest.skip("the web build under test is the committed one")
     fresh = sorted(p.relative_to(web_dir) for p in web_dir.rglob("*") if p.is_file())
-    committed = sorted(p.relative_to(COMMITTED_WEB) for p in COMMITTED_WEB.rglob("*") if p.is_file())
+    committed = sorted(p.relative_to(family.out) for p in family.out.rglob("*") if p.is_file())
     assert fresh == committed
     for rel in fresh:
-        assert (web_dir / rel).read_bytes() == (COMMITTED_WEB / rel).read_bytes(), rel
+        assert (web_dir / rel).read_bytes() == (family.out / rel).read_bytes(), rel

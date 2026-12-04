@@ -76,8 +76,8 @@ def test_plan_chunks_is_a_partition():
 
 
 def test_font_face_lists_unicode_range_only_for_subsets():
-    full = web.font_face("./woff2/RoofSansVariable.woff2", "400 1000")
-    part = web.font_face("./x.woff2", "400 1000", [0x41, 0x42])
+    full = web.font_face("Roof Sans", "./woff2/RoofSansVariable.woff2", "400 1000")
+    part = web.font_face("Roof Sans", "./x.woff2", "400 1000", [0x41, 0x42])
     assert "unicode-range" not in full
     assert "font-family: 'Roof Sans';" in full and "font-weight: 400 1000;" in full
     assert "src: url('./x.woff2') format('woff2');" in part
