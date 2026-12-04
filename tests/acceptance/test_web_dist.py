@@ -1,4 +1,4 @@
-"""The web builds of Roof Sans and Roof Rounded: each dynamic subset must cover its font and shape like it.
+"""The web build: the dynamic subset must cover the font and shape like it.
 
 A browser shapes each run of characters with the subset file that holds them. The
 shaping tests split each sample the same way and compare the glyphs and positions
@@ -26,7 +26,6 @@ pytestmark = pytest.mark.acceptance
 # Font fixture -> its family, the variable naming a web build of it to reuse, and the folder a fresh one goes to.
 WEB_BUILDS = {
     "roof": ("Roof Sans", "ROOF_WEB", Path("build/test-web")),
-    "rounded": ("Roof Rounded", "ROOF_ROUNDED_WEB", Path("build/test-rounded-web")),
 }
 FACE_RE = re.compile(r"src: url\('\./([^']+)'\) format\('woff2'\);\n  unicode-range: ([^;]+);")
 
@@ -55,7 +54,7 @@ def family(kind, font):
 
 @pytest.fixture(scope="session")
 def web_dir(kind, font_path):
-    """A web build of the font under test, or the one its variable (``$ROOF_WEB``, ``$ROOF_ROUNDED_WEB``) names."""
+    """A web build of the font under test, or the one its variable (``$ROOF_WEB``) names."""
     _, variable, out = WEB_BUILDS[kind]
     if os.environ.get(variable):
         return Path(os.environ[variable])
@@ -244,14 +243,9 @@ def test_language_forms_survive_the_split(font_path, chunk_of):
     assert names(zh_latin, "Latn", "zh-Hans") != names(zh_latin, "Latn", "en")
 
 
-def test_committed_dist_matches_a_fresh_build(kind, font_path, web_dir, family):
-    """The published web files are the web build of the font, byte for byte: dist/web here, and Roof
-    Rounded's dist/web in live-anywhere/roof-rounded when ``$ROOF_ROUNDED_DIST`` names a checkout's copy."""
+def test_committed_dist_matches_a_fresh_build(font_path, web_dir, family):
+    """The committed web files (dist/web) are the web build of the committed font, byte for byte."""
     published = family.out
-    if kind == "rounded":
-        if not os.environ.get("ROOF_ROUNDED_DIST"):
-            pytest.skip("Roof Rounded's web files ship from live-anywhere/roof-rounded; set ROOF_ROUNDED_DIST to its dist/web")
-        published = Path(os.environ["ROOF_ROUNDED_DIST"])
     if font_path.resolve() != family.source.resolve() and (
         not family.source.is_file()
         or hashlib.sha256(font_path.read_bytes()).digest() != hashlib.sha256(family.source.read_bytes()).digest()

@@ -12,7 +12,7 @@ from roofsans.inputs import ensure_inputs
 
 
 # Fixtures that read the built font; a test that uses one is an acceptance test (ruling R40).
-FONT_FIXTURES = {"roof", "roof_path", "baseline_path", "rounded", "rounded_path"}
+FONT_FIXTURES = {"roof", "roof_path", "baseline_path"}
 
 
 def pytest_configure(config):
@@ -94,21 +94,6 @@ def baseline_path(inputs):
 @pytest.fixture(scope="session")
 def roof(roof_path):
     return TTFont(roof_path)
-
-
-@pytest.fixture(scope="session")
-def rounded_path(roof_path):
-    """Roof Rounded built from ``roof_path``, unless ROOF_ROUNDED names a built file."""
-    if os.environ.get("ROOF_ROUNDED"):
-        return Path(os.environ["ROOF_ROUNDED"])
-    from roofsans.rounded.build import build
-
-    return build(Path("build/test-rounded/RoofRoundedVariable.ttf"), roof_path)
-
-
-@pytest.fixture(scope="session")
-def rounded(rounded_path):
-    return TTFont(rounded_path)
 
 
 @pytest.fixture(scope="session")

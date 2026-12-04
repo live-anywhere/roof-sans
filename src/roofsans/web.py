@@ -38,8 +38,8 @@ class Family:
     """The web files of one family, picked by the font's name ID 1."""
 
     name: str
-    source: Path  # the font roofsans-build or roofsans-rounded writes, named in the CSS header
-    out: Path  # the default output directory (dist/rounded/ is not committed: it ships from live-anywhere/roof-rounded)
+    source: Path  # the font its build writes, named in the CSS header
+    out: Path  # the default output directory
     css: str  # prefix of the CSS file names
 
     full_css = property(lambda self: f"{self.css}.css")
@@ -52,7 +52,6 @@ FAMILIES = {
     family.name: family
     for family in (
         Family("Roof Sans", Path("fonts/RoofSansVariable.ttf"), Path("dist/web"), "roofsans"),
-        Family("Roof Rounded", Path("fonts/rounded/RoofRoundedVariable.ttf"), Path("dist/rounded"), "roofrounded"),
     )
 }
 
@@ -287,14 +286,22 @@ def load_slicings(paths: dict[str, Path]) -> list[tuple[str, list[list[int]]]]:
 
 
 def build_web(
-    font_path: Path, slicings: list[tuple[str, list[list[int]]]], out_dir: Path | None = None, jobs: int | None = None
+    font_path: Path,
+    slicings: list[tuple[str, list[list[int]]]],
+    out_dir: Path | None = None,
+    jobs: int | None = None,
+    family: Family | None = None,
 ) -> WebBuild:
-    """Write the full WOFF2, the dynamic subset, their CSS files, and the license under ``out_dir``."""
+    """Write the full WOFF2, the dynamic subset, their CSS files, and the license under ``out_dir``.
+
+    ``family`` names the files; without it the font's name ID 1 picks one of ``FAMILIES``. Roof Rounded
+    (live-anywhere/roof-rounded) passes its own.
+    """
     license_path = font_path.parent / LICENSE_NAME
     if not license_path.is_file():
         raise FileNotFoundError(f"{license_path} is missing; the font build writes it next to the font")
     font = TTFont(font_path, recalcTimestamp=False)
-    family = FAMILIES[font["name"].getDebugName(1)]
+    family = family or FAMILIES[font["name"].getDebugName(1)]
     out_dir = out_dir or family.out
     weight = _weight_range(font)
     chunks = plan_chunks(set(font.getBestCmap()), slicings)
@@ -333,7 +340,7 @@ def build_web(
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="roofsans-web", description=__doc__.split("\n\n")[0])
     parser.add_argument("--font", type=Path, default=FAMILIES["Roof Sans"].source, help="built font to split")
-    parser.add_argument("--out", type=Path, help="output directory (default: dist/web for Roof Sans, dist/rounded for Roof Rounded)")
+    parser.add_argument("--out", type=Path, help="output directory (default: dist/web)")
     parser.add_argument("--jobs", type=int, default=None, help="parallel subset processes")
     args = parser.parse_args(argv)
     slicings = load_slicings(ensure_files(set(SLICING_ORDER)))
