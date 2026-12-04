@@ -32,7 +32,32 @@ uv run pytest
 - `uv run roofsans-build` writes `fonts/RoofSansVariable.ttf`, `fonts/OFL.txt`, and `OFL.txt`. It takes about 20 seconds. The build is deterministic: the same inputs give a byte-identical font.
 - `uv run roofsans-web` writes `dist/web/` from `fonts/RoofSansVariable.ttf`: the font as one WOFF2 file and as a dynamic subset of 245 WOFF2 files, each with its CSS, and a copy of `fonts/OFL.txt`. It takes about 40 seconds. Run it after every font build and commit `dist/web/` with the font; the tests fail while it is stale.
 - `uv run roofsans-build --without-chinese --out <path>` builds the font without the Simplified Chinese extension. It reproduces the font from before the extension with the later changes (version 1.300, no Wanted Sans logo, the 1.3.0 license notices), and the tests use it as the "before" font.
-- `uv run pytest` runs the unit tests and the acceptance tests. The acceptance tests build their own copies of the font into `build/test/` and `build/test-baseline/`. The full run takes about 5 minutes.
+- `uv run pytest` runs the unit tests and the acceptance tests. The acceptance tests build their own copies of the font into `build/test/` and `build/test-baseline/`. The full run takes about 70 minutes; three Roof Rounded builds for `tests/acceptance/test_rounded.py` take almost all of it.
+
+## Roof Rounded
+
+Roof Rounded is a rounded sibling of Roof Sans in the same repository: Roof Sans's glyphs, metrics and OpenType features, with every glyph's corners rounded the way [Allo](https://github.com/joshpuckett/allo) rounds its own. The design and its trade-offs are in `docs/ROOF_ROUNDED_DESIGN.md`.
+
+```sh
+uv run roofsans-rounded    # reads fonts/RoofSansVariable.ttf
+```
+
+- `uv run roofsans-rounded` writes `fonts/rounded/RoofRoundedVariable.ttf` (family `Roof Rounded`, `wght` 400–1000) and `fonts/rounded/OFL.txt` (Roof Sans's). It takes about 20 minutes and is deterministic. Rerun it after every change to `fonts/RoofSansVariable.ttf`. `--roof` and `--out` pick other files.
+- Roundness is a second axis, `ROND` 0–100, as in Allo: 0 is sharp (Roof Sans's shapes), 50 is the default, 100 is round. In CSS use `font-variation-settings: "ROND" 30`; in Flutter `FontVariation('ROND', 30)` next to `FontVariation('wght', …)`.
+- Everything else is Roof Sans's: sizes, spacing, kerning, and every OpenType feature, so horizontal text sets exactly as in Roof Sans. Only the outlines change. In vertical text a glyph whose extents change moves by a few units (design call 4).
+- The TTF is 50.4 MB and its WOFF2 13.9 MB (Roof Sans: 16.2 MB and 5.7 MB): each rounded corner adds two points, and the roundness axis stores their positions at every weight.
+- `uv run roofsans-web --font fonts/rounded/RoofRoundedVariable.ttf` writes its web files into `dist/rounded/` (about 80 seconds), split the same way as `dist/web/`: `roofrounded-dynamic-subset.css` with 245 WOFF2 files (18.1 MB in all, about 2.3 times Roof Sans's; a page downloads only the files it needs), and `roofrounded.css` with the whole font as one WOFF2. Run it after every Roof Rounded build and commit `dist/rounded/` with the font.
+- On the web, load it from jsDelivr and use the family `Roof Rounded`; the notes under "Web usage" apply to it too:
+
+  ```html
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/live-anywhere/roof-sans@rounded-v1.0.0/dist/rounded/roofrounded-dynamic-subset.css">
+  ```
+
+  ```css
+  body { font-family: 'Roof Rounded', sans-serif; }
+  ```
+
+- Roof Rounded is released under its own tags, `rounded-vX.Y.Z` ("Roof Rounded X.Y.Z"), apart from Roof Sans's `vX.Y.Z`. The release files are `RoofRoundedVariable.ttf`, `RoofRoundedVariable.woff2`, `roof-rounded-web-X.Y.Z.zip` (`dist/rounded/`) and `OFL.txt`. jsDelivr does not serve the TTF, which is over its 20 MB file limit; download it from the release.
 
 ## Specimen page
 
