@@ -38,13 +38,23 @@ def tuples_from_masters(
     """Build tuples that reproduce ``masters`` (Roof normalized location → coords)."""
     if 0.0 not in masters:
         raise ValueError("masters must include the default location 0.0")
+    return tuples_from_grid({(t,): c for t, c in masters.items()}, end_pts, ("wght",))
+
+
+def tuples_from_grid(
+    masters: Mapping[tuple[float, ...], Sequence[tuple[float, float]]],
+    end_pts: list[int] | None,
+    axes: Sequence[str],
+) -> list[TupleVariation]:
+    """Build tuples that reproduce ``masters``, keyed by normalized locations on ``axes``."""
+    default = (0.0,) * len(axes)
     locs = sorted(masters)
-    model = VariationModel([{"wght": t} if t else {} for t in locs], axisOrder=["wght"])
-    values = [GlyphCoordinates(masters[t]) for t in locs]
+    model = VariationModel([{a: v for a, v in zip(axes, loc) if v} for loc in locs], axisOrder=list(axes))
+    values = [GlyphCoordinates(masters[loc]) for loc in locs]
     deltas, supports = model.getDeltasAndSupports(
         values, round=partial(GlyphCoordinates.__round__, round=otRound)
     )
-    base = list(masters[0.0])
+    base = list(masters[default])
     out = []
     for delta, support in zip(deltas[1:], supports[1:]):
         d = [tuple(p) for p in delta]

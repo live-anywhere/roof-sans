@@ -77,6 +77,10 @@ class _Sampler:
     def outline(self, name: str, wght: float) -> Outline:
         return self._outline(name, self._norm(wght))
 
+    def outline_at(self, name: str, norm: float) -> Outline:
+        """``name`` at a normalized location on the font's own axis."""
+        return self._outline(name, norm)
+
     def advance(self, name: str, wght: float) -> float:
         coords, _ = self._varied(name, self._norm(wght))
         return coords[-3][0] - coords[-4][0]
