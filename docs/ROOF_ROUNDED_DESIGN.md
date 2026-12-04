@@ -73,4 +73,4 @@ The build is deterministic.
 
 ## Non-goals
 
-A specimen page for Roof Rounded, Allo's glyphs and features, the `opsz` axis, hinting. (Web fonts were a non-goal at first; for the 1.0.0 release the owner chose the same set of files as Roof Sans, so `dist/rounded/` holds them, built by `roofsans-web`.)
+A specimen page for Roof Rounded, Allo's glyphs and features, the `opsz` axis, hinting. (Web fonts were a non-goal at first; for the 1.0.0 release the owner chose the same set of files as Roof Sans. `roofsans-web` builds them into `dist/rounded/`, and they ship from live-anywhere/roof-rounded, apart from this repository, because jsDelivr refuses a repository tree over 50 MB.)

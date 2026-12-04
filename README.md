@@ -36,28 +36,29 @@ uv run pytest
 
 ## Roof Rounded
 
-Roof Rounded is a rounded sibling of Roof Sans in the same repository: Roof Sans's glyphs, metrics and OpenType features, with every glyph's corners rounded the way [Allo](https://github.com/joshpuckett/allo) rounds its own. The design and its trade-offs are in `docs/ROOF_ROUNDED_DESIGN.md`.
+Roof Rounded is a rounded sibling of Roof Sans, built in this repository: Roof Sans's glyphs, metrics and OpenType features, with every glyph's corners rounded the way [Allo](https://github.com/joshpuckett/allo) rounds its own. The design and its trade-offs are in `docs/ROOF_ROUNDED_DESIGN.md`. Its built files are not committed here: the fonts ship with the `rounded-vX.Y.Z` releases of this repository, and the web files from [live-anywhere/roof-rounded](https://github.com/live-anywhere/roof-rounded).
 
 ```sh
 uv run roofsans-rounded    # reads fonts/RoofSansVariable.ttf
 ```
 
-- `uv run roofsans-rounded` writes `fonts/rounded/RoofRoundedVariable.ttf` (family `Roof Rounded`, `wght` 400–1000) and `fonts/rounded/OFL.txt` (Roof Sans's). It takes about 20 minutes and is deterministic. Rerun it after every change to `fonts/RoofSansVariable.ttf`. `--roof` and `--out` pick other files.
+- `uv run roofsans-rounded` writes `fonts/rounded/RoofRoundedVariable.ttf` (family `Roof Rounded`, `wght` 400–1000) and `fonts/rounded/OFL.txt` (Roof Sans's), both git-ignored. It takes about 20 minutes and is deterministic. Rerun it after every change to `fonts/RoofSansVariable.ttf`. `--roof` and `--out` pick other files.
 - Roundness is a second axis, `ROND` 0–100, as in Allo: 0 is sharp (Roof Sans's shapes), 50 is the default, 100 is round. In CSS use `font-variation-settings: "ROND" 30`; in Flutter `FontVariation('ROND', 30)` next to `FontVariation('wght', …)`.
 - Everything else is Roof Sans's: sizes, spacing, kerning, and every OpenType feature, so horizontal text sets exactly as in Roof Sans. Only the outlines change. In vertical text a glyph whose extents change moves by a few units (design call 4).
 - The TTF is 50.4 MB and its WOFF2 13.9 MB (Roof Sans: 16.2 MB and 5.7 MB): each rounded corner adds two points, and the roundness axis stores their positions at every weight.
-- `uv run roofsans-web --font fonts/rounded/RoofRoundedVariable.ttf` writes its web files into `dist/rounded/` (about 80 seconds), split the same way as `dist/web/`: `roofrounded-dynamic-subset.css` with 245 WOFF2 files (18.1 MB in all, about 2.3 times Roof Sans's; a page downloads only the files it needs), and `roofrounded.css` with the whole font as one WOFF2. Run it after every Roof Rounded build and commit `dist/rounded/` with the font.
+- `uv run roofsans-web --font fonts/rounded/RoofRoundedVariable.ttf` writes its web files into `dist/rounded/` (git-ignored, about 80 seconds), split the same way as `dist/web/`: `roofrounded-dynamic-subset.css` with 245 WOFF2 files (18.1 MB in all, about 2.3 times Roof Sans's; a page downloads only the files it needs), and `roofrounded.css` with the whole font as one WOFF2.
 - On the web, load it from jsDelivr and use the family `Roof Rounded`; the notes under "Web usage" apply to it too:
 
   ```html
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/live-anywhere/roof-sans@rounded-v1.0.0/dist/rounded/roofrounded-dynamic-subset.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/live-anywhere/roof-rounded@v1.0.0/dist/web/roofrounded-dynamic-subset.css">
   ```
 
   ```css
   body { font-family: 'Roof Rounded', sans-serif; }
   ```
 
-- Roof Rounded is released under its own tags, `rounded-vX.Y.Z` ("Roof Rounded X.Y.Z"), apart from Roof Sans's `vX.Y.Z`. The release files are `RoofRoundedVariable.ttf`, `RoofRoundedVariable.woff2`, `roof-rounded-web-X.Y.Z.zip` (`dist/rounded/`) and `OFL.txt`. jsDelivr does not serve the TTF, which is over its 20 MB file limit; download it from the release.
+- A Roof Rounded release is the tag `rounded-vX.Y.Z` ("Roof Rounded X.Y.Z") here, apart from Roof Sans's `vX.Y.Z`, with the release files `RoofRoundedVariable.ttf`, `RoofRoundedVariable.woff2`, `roof-rounded-web-X.Y.Z.zip` (`dist/rounded/`) and `OFL.txt`, and the tag `vX.Y.Z` in live-anywhere/roof-rounded, which holds `dist/rounded/` as `dist/web/` for jsDelivr.
+- Why apart: jsDelivr serves a GitHub repository only while its tree at the tag is under 50 MB. This repository's tree is about 31 MB, and Roof Rounded's TTF alone is 50.4 MB; at `rounded-v1.0.0`, with the TTF and the web files committed, the tree was 113.5 MB and jsDelivr refused it ("Package size exceeded the configured limit of 50 MB"). jsDelivr does not serve the TTF in any case (over its 20 MB file limit); download it from the release.
 
 ## Specimen page
 
